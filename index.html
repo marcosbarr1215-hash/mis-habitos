@@ -1,0 +1,648 @@
+<!DOCTYPE html>
+<html lang="es" class="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>Mis Hábitos</title>
+  <link rel="manifest" href="manifest.json" />
+  <meta name="theme-color" content="#08120c" />
+  <meta name="mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <link rel="apple-touch-icon" href="icon-192.png" />
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&display=swap" rel="stylesheet" />
+  <script>
+    tailwind.config = {
+      darkMode: 'class',
+      theme: { extend: {
+        fontFamily: { sans: ['Inter', 'sans-serif'] },
+        colors: { bgBase: '#08120c', bgCard: '#0f1d15', bgCardHover: '#16291e', borderSubtle: '#21392b', accent: '#10b981', accentLight: '#34d399' }
+      } }
+    };
+  </script>
+  <style type="text/tailwindcss">
+    @layer components {
+      .inp { @apply w-full bg-[#0b1710] border border-borderSubtle rounded-xl px-3.5 py-2.5 text-sm text-white focus:outline-none focus:border-accent; }
+      .card { @apply bg-bgCard border border-borderSubtle rounded-3xl; }
+      .btn-p { @apply py-2.5 rounded-xl text-sm font-medium transition active:scale-95 bg-accent hover:bg-emerald-500 text-white; }
+      .btn-s { @apply py-2.5 rounded-xl text-sm font-medium transition active:scale-95 bg-bgCardHover hover:bg-borderSubtle text-emerald-200; }
+      .chip { @apply py-2 rounded-xl text-xs font-medium border border-borderSubtle bg-[#0b1710] text-emerald-300 transition; }
+    }
+  </style>
+  <style>
+    * { -webkit-tap-highlight-color: transparent; box-sizing: border-box; }
+    body { background-color: #08120c; color: #ecfdf5; font-family: 'Inter', sans-serif; overflow-x: hidden; min-height: 100dvh; }
+    ::-webkit-scrollbar { width: 4px; height: 4px; }
+    ::-webkit-scrollbar-track { background: #08120c; }
+    ::-webkit-scrollbar-thumb { background: #21392b; border-radius: 9999px; }
+    .fade-in { animation: fadeIn 0.25s ease-out forwards; }
+    @keyframes fadeIn { from { opacity: 0; transform: translateY(6px); } to { opacity: 1; transform: translateY(0); } }
+    .accordion-content { display: grid; grid-template-rows: 0fr; transition: grid-template-rows 0.28s cubic-bezier(0.4, 0, 0.2, 1); }
+    .accordion-content.open { grid-template-rows: 1fr; }
+    .accordion-inner { overflow: hidden; }
+    .timer-glow { filter: drop-shadow(0 0 14px rgba(16, 185, 129, 0.45)); }
+    .custom-check { transition: all 0.18s ease; }
+    .pb-safe { padding-bottom: max(0.75rem, env(safe-area-inset-bottom)); }
+    .chip.on { background: #10b981; color: #fff; border-color: #10b981; }
+  </style>
+</head>
+<body class="bg-bgBase text-[#ecfdf5] antialiased flex flex-col">
+  <div class="w-full max-w-md mx-auto flex-1 flex flex-col relative pb-24">
+
+    <header class="sticky top-0 z-20 bg-[#08120c]/85 backdrop-blur-md border-b border-borderSubtle/60 px-5 py-4 flex items-center justify-between">
+      <div>
+        <h1 id="headerTitle" class="text-xl font-semibold tracking-tight text-white">Hoy</h1>
+        <p id="headerSubtitle" class="text-xs text-emerald-300/70 mt-0.5">Tus hábitos del día</p>
+      </div>
+      <div id="headerBadge" class="text-xs font-medium px-3 py-1 rounded-full bg-bgCard border border-borderSubtle text-accentLight">0/0 hoy</div>
+    </header>
+
+    <div id="toast" class="fixed top-4 left-1/2 -translate-x-1/2 z-50 pointer-events-none opacity-0 transition-all duration-300 w-[90%] max-w-sm">
+      <div class="bg-[#16291e] border border-accent/40 text-white px-4 py-3 rounded-2xl shadow-xl shadow-emerald-950/60 flex items-center gap-3 text-sm">
+        <span id="toastIcon" class="text-accentLight">✨</span>
+        <span id="toastMessage" class="flex-1 font-medium"></span>
+      </div>
+    </div>
+
+    <main class="flex-1 px-4 pt-4 space-y-4">
+
+      <!-- HOY -->
+      <section id="view-today" class="space-y-3 fade-in"></section>
+
+      <!-- HÁBITOS -->
+      <section id="view-habits" class="hidden space-y-4 fade-in">
+        <button onclick="openHabitModal()" class="w-full py-3.5 px-4 rounded-2xl bg-gradient-to-r from-accent to-emerald-500 hover:from-emerald-500 hover:to-accent text-white font-medium text-sm shadow-lg shadow-emerald-900/30 flex items-center justify-center gap-2 transition active:scale-[0.98]">
+          <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M12 4.5v15m7.5-7.5h-15"/></svg>
+          Nuevo hábito
+        </button>
+        <div id="habitsList" class="space-y-3"></div>
+      </section>
+
+      <!-- CALENDARIO -->
+      <section id="view-calendar" class="hidden space-y-4 fade-in">
+        <div class="card p-4 space-y-3">
+          <select id="calFilter" onchange="calFilter=this.value;renderCalendar()" class="inp"></select>
+          <div id="calStreaks" class="grid grid-cols-2 gap-2"></div>
+        </div>
+        <div class="card p-4">
+          <div class="flex items-center justify-between mb-4">
+            <button onclick="changeMonth(-1)" class="p-2 rounded-xl hover:bg-bgCardHover text-emerald-200 transition active:scale-95" aria-label="Mes anterior">
+              <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M15.75 19.5L8.25 12l7.5-7.5"/></svg>
+            </button>
+            <h2 id="calendarMonthLabel" class="text-base font-semibold capitalize text-white"></h2>
+            <button onclick="changeMonth(1)" class="p-2 rounded-xl hover:bg-bgCardHover text-emerald-200 transition active:scale-95" aria-label="Mes siguiente">
+              <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M8.25 4.5l7.5 7.5-7.5 7.5"/></svg>
+            </button>
+          </div>
+          <div class="grid grid-cols-7 text-center text-[11px] font-medium text-emerald-300/60 mb-2">
+            <div>L</div><div>M</div><div>X</div><div>J</div><div>V</div><div>S</div><div>D</div>
+          </div>
+          <div id="calendarGrid" class="grid grid-cols-7 gap-y-1"></div>
+          <div class="flex flex-wrap gap-x-3 gap-y-1 mt-4 text-[10px] text-emerald-300/70">
+            <span class="flex items-center gap-1"><i class="w-2.5 h-2.5 rounded-full bg-accent inline-block"></i>Completado</span>
+            <span class="flex items-center gap-1"><i class="w-2.5 h-2.5 rounded-full border-2 border-rose-400/60 inline-block"></i>Pendiente</span>
+            <span class="flex items-center gap-1"><i class="w-2.5 h-2.5 rounded-full bg-accent/30 inline-block"></i>Parcial</span>
+            <span class="flex items-center gap-1"><i class="w-3 h-0.5 bg-emerald-300/30 inline-block"></i>No programado</span>
+            <span class="flex items-center gap-1"><i class="w-2.5 h-2.5 rounded-full border border-dashed border-emerald-300/40 inline-block"></i>Futuro</span>
+          </div>
+        </div>
+        <div class="card p-4 space-y-3">
+          <div>
+            <h3 id="selectedDateLabel" class="text-sm font-semibold text-white"></h3>
+            <p class="text-[11px] text-emerald-300/60">Checklist del día</p>
+          </div>
+          <div id="calendarDayTasks" class="space-y-2"></div>
+        </div>
+      </section>
+
+    </main>
+
+    <nav class="fixed bottom-0 left-0 right-0 z-30 bg-[#0a150e]/95 backdrop-blur-lg border-t border-borderSubtle pb-safe">
+      <div class="max-w-md mx-auto grid grid-cols-3 px-2 pt-2">
+        <button data-tab="today" onclick="switchTab('today')" class="nav-btn flex flex-col items-center gap-1 py-1.5 rounded-xl text-accentLight transition">
+          <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="1.9" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M2.25 12l8.954-8.955c.44-.439 1.152-.439 1.591 0L21.75 12M4.5 9.75v10.125c0 .621.504 1.125 1.125 1.125H9.75v-4.875c0-.621.504-1.125 1.125-1.125h2.25c.621 0 1.125.504 1.125 1.125V21h4.125c.621 0 1.125-.504 1.125-1.125V9.75"/></svg>
+          <span class="text-[11px] font-medium">Hoy</span>
+        </button>
+        <button data-tab="habits" onclick="switchTab('habits')" class="nav-btn flex flex-col items-center gap-1 py-1.5 rounded-xl text-emerald-300/60 hover:text-emerald-100 transition">
+          <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="1.9" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M6.429 9.75L2.25 12l4.179 2.25m0-4.5l5.571 3 5.571-3m-11.142 0L2.25 7.5 12 2.25l9.75 5.25-4.179 2.25m0 0L21.75 12l-4.179 2.25m0 0l4.179 2.25L12 21.75 2.25 16.5l4.179-2.25m11.142 0l-5.571 3-5.571-3"/></svg>
+          <span class="text-[11px] font-medium">Hábitos</span>
+        </button>
+        <button data-tab="calendar" onclick="switchTab('calendar')" class="nav-btn flex flex-col items-center gap-1 py-1.5 rounded-xl text-emerald-300/60 hover:text-emerald-100 transition">
+          <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="1.9" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M6.75 3v2.25M17.25 3v2.25M3 18.75V7.5a2.25 2.25 0 012.25-2.25h13.5A2.25 2.25 0 0121 7.5v11.25m-18 0A2.25 2.25 0 005.25 21h13.5A2.25 2.25 0 0021 18.75m-18 0v-7.5A2.25 2.25 0 015.25 9h13.5A2.25 2.25 0 0121 11.25v7.5"/></svg>
+          <span class="text-[11px] font-medium">Calendario</span>
+        </button>
+      </div>
+    </nav>
+  </div>
+
+  <!-- MODAL: CREAR / EDITAR HÁBITO -->
+  <div id="habitModal" class="fixed inset-0 z-40 hidden items-end sm:items-center justify-center bg-black/70 backdrop-blur-sm p-4">
+    <div class="w-full max-w-sm bg-bgCard border border-borderSubtle rounded-3xl p-5 space-y-4 fade-in max-h-[92dvh] overflow-y-auto">
+      <div class="flex items-center justify-between">
+        <h3 id="habitModalTitle" class="text-base font-semibold text-white">Nuevo hábito</h3>
+        <button onclick="closeHabitModal()" class="text-emerald-300/70 hover:text-white p-1">✕</button>
+      </div>
+      <input type="hidden" id="editHabitId" />
+      <div class="space-y-1.5">
+        <label class="text-xs text-emerald-300/80">Nombre</label>
+        <input id="habitNameInput" type="text" maxlength="40" placeholder="Ej. Leer, Meditar..." class="inp" />
+      </div>
+      <div class="space-y-1.5">
+        <label class="text-xs text-emerald-300/80">Icono o emoji</label>
+        <input id="habitIconInput" type="text" maxlength="2" placeholder="⭐" class="inp" />
+      </div>
+      <div class="space-y-2">
+        <label class="text-xs text-emerald-300/80">Color</label>
+        <div id="colorPalette" class="grid grid-cols-6 gap-2.5"></div>
+      </div>
+      <div class="space-y-2">
+        <label class="text-xs text-emerald-300/80">Frecuencia</label>
+        <div class="grid grid-cols-3 gap-2">
+          <button id="freq-daily" onclick="setFreq('daily')" class="chip">Todos los días</button>
+          <button id="freq-weekdays" onclick="setFreq('weekdays')" class="chip">Lun a Vie</button>
+          <button id="freq-custom" onclick="setFreq('custom')" class="chip">Elegir días</button>
+        </div>
+        <div id="dayChips" class="grid grid-cols-7 gap-1.5"></div>
+      </div>
+      <div class="flex gap-2 pt-2">
+        <button onclick="closeHabitModal()" class="flex-1 btn-s">Cancelar</button>
+        <button onclick="saveHabit()" class="flex-1 btn-p">Guardar</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- MODAL: CONFIRMAR -->
+  <div id="confirmModal" class="fixed inset-0 z-50 hidden items-center justify-center bg-black/70 backdrop-blur-sm p-4">
+    <div class="w-full max-w-xs bg-bgCard border border-borderSubtle rounded-3xl p-5 space-y-4 text-center fade-in">
+      <p id="confirmMessage" class="text-sm text-emerald-100"></p>
+      <div class="flex gap-2">
+        <button onclick="closeConfirmModal()" class="flex-1 btn-s">Cancelar</button>
+        <button id="confirmActionBtn" class="flex-1 py-2.5 rounded-xl bg-rose-600 hover:bg-rose-500 text-white text-sm font-medium">Eliminar</button>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    // ==================== FECHAS LOCALES (sin UTC) ====================
+    const pad = n => String(n).padStart(2, '0');
+    const toISO = d => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
+    const parseISO = s => { const [y, m, d] = s.split('-').map(Number); return new Date(y, m - 1, d); };
+    const addDays = (iso, n) => { const d = parseISO(iso); d.setDate(d.getDate() + n); return toISO(d); };
+    const todayISO = () => toISO(new Date());
+
+    const DAY_NAMES = ['Domingo', 'Lunes', 'Martes', 'Miércoles', 'Jueves', 'Viernes', 'Sábado'];
+    const DAY_SHORT = ['Dom', 'Lun', 'Mar', 'Mié', 'Jue', 'Vie', 'Sáb'];
+    const DAY_LETTER = ['D', 'L', 'M', 'X', 'J', 'V', 'S'];
+    const WEEK_ORDER = [1, 2, 3, 4, 5, 6, 0]; // lunes a domingo
+    const MONTHS = ['Enero', 'Febrero', 'Marzo', 'Abril', 'Mayo', 'Junio', 'Julio', 'Agosto', 'Septiembre', 'Octubre', 'Noviembre', 'Diciembre'];
+    const PALETTE = ['#22c55e', '#10b981', '#14b8a6', '#06b6d4', '#84cc16', '#a3e635', '#fbbf24', '#f59e0b', '#fb7185', '#38bdf8', '#34d399', '#2dd4bf'];
+
+    // ==================== ESTADO Y PERSISTENCIA ====================
+    const STORAGE_KEY = 'mis_habitos_green_v1';
+
+    function seedState() {
+      const t = todayISO();
+      // Cada hábito crea su PROPIO objeto de completados (antes se compartía y marcar uno marcaba todos)
+      const mk = (id, name, icon, color, frequencyType, daysOfWeek) =>
+        ({ id, name, icon, color, frequencyType, daysOfWeek, completions: {}, archived: false, createdAt: t });
+      return { habits: [
+        mk('h-multi', 'Multivitamínico', '💊', '#fbbf24', 'daily', [0, 1, 2, 3, 4, 5, 6]),
+        mk('h-ejer', 'Ejercicios', '💪', '#34d399', 'custom', [1, 3, 5]),
+        mk('h-voc', 'Vocalizar', '🎤', '#38bdf8', 'daily', [0, 1, 2, 3, 4, 5, 6])
+      ] };
+    }
+
+    function loadState() {
+      try {
+        const raw = localStorage.getItem(STORAGE_KEY);
+        if (raw) {
+          const s = JSON.parse(raw);
+          if (s && Array.isArray(s.habits)) { s.habits.forEach(h => { h.completions = { ...(h.completions || {}) }; }); return s; }
+        }
+      } catch (e) { console.warn('No se pudo leer el estado:', e); }
+      const s = seedState();
+      try { localStorage.setItem(STORAGE_KEY, JSON.stringify(s)); } catch (e) {}
+      return s;
+    }
+
+    function saveState() {
+      try { localStorage.setItem(STORAGE_KEY, JSON.stringify(state)); }
+      catch (e) { showToast('No se pudo guardar en el navegador', '⚠️'); }
+    }
+
+    let state = loadState();
+    let currentTab = 'today';
+    let selectedDate = todayISO();
+    let calMonth = { y: new Date().getFullYear(), m: new Date().getMonth() };
+    let calFilter = 'all';
+    let lastDay = todayISO();
+    const openSet = new Set();
+
+    // ==================== LÓGICA DE HÁBITOS Y RACHAS ====================
+    const active = () => state.habits.filter(h => !h.archived);
+    const findHabit = id => state.habits.find(h => h.id === id);
+    const safeColor = c => /^#[0-9a-f]{6}$/i.test(c) ? c : '#10b981';
+
+    function isSched(h, iso) {
+      return h.frequencyType === 'daily' || h.daysOfWeek.includes(parseISO(iso).getDay());
+    }
+
+    function startOf(h) {
+      const keys = Object.keys(h.completions).sort();
+      return keys.length && keys[0] < h.createdAt ? keys[0] : h.createdAt;
+    }
+
+    function freqLabel(h) {
+      if (h.frequencyType === 'daily') return 'Todos los días';
+      return WEEK_ORDER.filter(d => h.daysOfWeek.includes(d)).map(d => DAY_SHORT[d]).join(' · ');
+    }
+
+    // Motor de rachas: solo cuentan los días programados.
+    // Los no programados ni suman ni rompen. Hoy pendiente tampoco rompe.
+    function analyze(sched, done, start, today) {
+      let run = 0, best = 0, buf = [], last = false;
+      const chain = new Set();
+      for (let d = start; d <= today; d = addDays(d, 1)) {
+        if (!sched(d)) { buf.push(d); continue; }
+        if (done(d)) {
+          run++; if (run > best) best = run;
+          if (last) buf.forEach(x => chain.add(x));
+          chain.add(d); buf = []; last = true;
+        } else if (d === today) {
+          buf = [];
+        } else {
+          run = 0; last = false; buf = [];
+        }
+      }
+      return { current: run, best, chain };
+    }
+
+    function habitStats(h) {
+      const r = analyze(d => isSched(h, d), d => !!h.completions[d], startOf(h), todayISO());
+      r.total = Object.keys(h.completions).length;
+      return r;
+    }
+
+    // Contexto "global": un día cuenta si se completaron TODOS los hábitos programados ese día
+    function globalCtx() {
+      const act = active();
+      const st = {}; act.forEach(h => st[h.id] = startOf(h));
+      const list = d => act.filter(h => d >= st[h.id] && isSched(h, d));
+      return {
+        sched: d => list(d).length > 0,
+        done: d => list(d).every(h => h.completions[d]),
+        count: d => { const l = list(d); return [l.filter(h => h.completions[d]).length, l.length]; },
+        start: act.length ? act.map(h => st[h.id]).sort()[0] : todayISO(),
+        color: '#10b981'
+      };
+    }
+
+    function habitCtx(h) {
+      const st = startOf(h);
+      return {
+        sched: d => d >= st && isSched(h, d),
+        done: d => !!h.completions[d],
+        count: d => [h.completions[d] ? 1 : 0, 1],
+        start: st, color: safeColor(h.color)
+      };
+    }
+
+    function calCtx() {
+      const h = calFilter !== 'all' ? findHabit(calFilter) : null;
+      return h && !h.archived ? habitCtx(h) : globalCtx();
+    }
+
+    function toggleCompletion(id, iso) {
+      const h = findHabit(id);
+      if (!h || iso > todayISO()) return;
+      if (h.completions[iso]) {
+        delete h.completions[iso];
+      } else {
+        h.completions[iso] = true;
+        if (iso < h.createdAt) h.createdAt = iso;
+        if (iso === todayISO()) {
+          const s = habitStats(h);
+          if (s.current >= 2) showToast(`¡Racha de ${s.current} en ${h.name}!`, '🔥');
+          else showToast('¡Hábito completado!', '✅');
+        }
+      }
+      saveState();
+      renderAll();
+    }
+
+    // ==================== UI GENERAL ====================
+    function escapeHtml(str) {
+      return String(str).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;').replace(/'/g, '&#039;');
+    }
+
+    let toastTimer;
+    function showToast(msg, icon = '✨') {
+      const t = document.getElementById('toast');
+      document.getElementById('toastMessage').textContent = msg;
+      document.getElementById('toastIcon').textContent = icon;
+      t.classList.remove('opacity-0'); t.classList.add('opacity-100');
+      clearTimeout(toastTimer);
+      toastTimer = setTimeout(() => { t.classList.remove('opacity-100'); t.classList.add('opacity-0'); }, 2400);
+    }
+
+    const TITLES = {
+      today: ['Hoy', 'Tus hábitos del día'],
+      habits: ['Hábitos', 'Creá y gestioná tus hábitos'],
+      calendar: ['Calendario', 'Tus rachas mes a mes']
+    };
+
+    function switchTab(tab) {
+      currentTab = tab;
+      ['today', 'habits', 'calendar'].forEach(t => document.getElementById('view-' + t).classList.toggle('hidden', t !== tab));
+      document.querySelectorAll('.nav-btn').forEach(b => {
+        const on = b.dataset.tab === tab;
+        b.classList.toggle('text-accentLight', on);
+        b.classList.toggle('text-emerald-300/60', !on);
+      });
+      document.getElementById('headerTitle').textContent = TITLES[tab][0];
+      document.getElementById('headerSubtitle').textContent = TITLES[tab][1];
+      window.scrollTo(0, 0);
+    }
+
+    function dateLabel(iso) {
+      const d = parseISO(iso);
+      return `${DAY_NAMES[d.getDay()]} ${d.getDate()} de ${MONTHS[d.getMonth()].toLowerCase()}`;
+    }
+
+    function acc(id, head, body) {
+      const o = openSet.has(id);
+      return `<div class="card overflow-hidden">
+        <button onclick="toggleAcc(this,'${id}')" class="w-full flex items-center justify-between gap-3 p-4 text-left">${head}<span class="chev text-emerald-300/60 transition-transform ${o ? 'rotate-180' : ''}">⌄</span></button>
+        <div class="accordion-content ${o ? 'open' : ''}"><div class="accordion-inner"><div class="px-4 pb-4 space-y-3">${body}</div></div></div>
+      </div>`;
+    }
+
+    function toggleAcc(btn, id) {
+      if (openSet.has(id)) openSet.delete(id); else openSet.add(id);
+      btn.nextElementSibling.classList.toggle('open');
+      btn.querySelector('.chev').classList.toggle('rotate-180');
+    }
+
+    function habitRow(h, iso) {
+      const done = !!h.completions[iso];
+      const fut = iso > todayISO();
+      const st = habitStats(h);
+      const c = safeColor(h.color);
+      return `<div class="flex items-center gap-3 p-3 rounded-2xl bg-bgCardHover/60 border border-borderSubtle">
+        <button onclick="toggleCompletion('${h.id}','${iso}')" ${fut ? 'disabled' : ''} aria-label="Marcar ${escapeHtml(h.name)}" class="custom-check w-7 h-7 rounded-full border-2 flex items-center justify-center shrink-0 text-white text-sm ${fut ? 'opacity-30' : ''}" style="border-color:${c};background:${done ? c : 'transparent'}">${done ? '✓' : ''}</button>
+        <div class="flex-1 min-w-0">
+          <p class="text-sm font-medium truncate ${done ? 'line-through text-emerald-300/60' : 'text-white'}">${escapeHtml(h.icon)} ${escapeHtml(h.name)}</p>
+          <p class="text-[11px] text-emerald-300/60">${escapeHtml(freqLabel(h))}</p>
+        </div>
+        <span class="text-xs font-semibold text-amber-300">🔥 ${st.current}</span>
+      </div>`;
+    }
+
+    // ==================== VISTA: HOY ====================
+    function renderToday() {
+      const t = todayISO();
+      const act = active();
+      const sch = act.filter(h => isSched(h, t));
+      const rest = act.filter(h => !isSched(h, t));
+      const done = sch.filter(h => h.completions[t]).length;
+      const g = globalCtx();
+      const gs = analyze(g.sched, g.done, g.start, t);
+      const pct = sch.length ? Math.round(done / sch.length * 100) : 0;
+
+      let html = `<div class="card p-4 space-y-3">
+        <div class="flex items-center justify-between">
+          <div><p class="text-sm font-semibold text-white capitalize">${dateLabel(t)}</p>
+          <p class="text-[11px] text-emerald-300/60">${sch.length ? `${done} de ${sch.length} hábitos completados` : 'No hay hábitos programados hoy'}</p></div>
+          <span class="text-lg font-semibold text-accentLight">${pct}%</span>
+        </div>
+        <div class="h-2 rounded-full bg-[#0b1710] overflow-hidden"><div class="h-full rounded-full bg-gradient-to-r from-accent to-emerald-400 transition-all duration-500" style="width:${pct}%"></div></div>
+        <div class="grid grid-cols-2 gap-2">
+          <div class="rounded-2xl bg-bgCardHover/60 p-3 text-center"><p class="text-lg font-semibold text-amber-300">🔥 ${gs.current}</p><p class="text-[10px] text-emerald-300/60">Racha global actual</p></div>
+          <div class="rounded-2xl bg-bgCardHover/60 p-3 text-center"><p class="text-lg font-semibold text-white">🏆 ${gs.best}</p><p class="text-[10px] text-emerald-300/60">Mejor racha global</p></div>
+        </div></div>`;
+
+      if (!act.length) {
+        html += `<div class="text-center py-10 px-6 bg-bgCard/50 rounded-3xl border border-dashed border-borderSubtle">
+          <p class="text-3xl mb-2">🌱</p><p class="text-sm font-medium text-emerald-100">Todavía no tenés hábitos activos</p>
+          <button onclick="switchTab('habits')" class="mt-4 px-4 py-2 rounded-xl bg-accent hover:bg-emerald-500 text-white text-xs font-medium transition">Ir a Hábitos</button></div>`;
+      } else if (sch.length) {
+        html += `<div class="space-y-2">${sch.map(h => habitRow(h, t)).join('')}</div>`;
+      }
+      if (rest.length) {
+        html += acc('rest-today', `<span class="text-sm font-medium text-emerald-200">No programados hoy (${rest.length})</span>`,
+          rest.map(h => habitRow(h, t)).join('') + `<p class="text-[11px] text-emerald-300/50">Si los hacés igual, quedan registrados, pero no afectan la racha.</p>`);
+      }
+      document.getElementById('view-today').innerHTML = html;
+
+      const badge = document.getElementById('headerBadge');
+      badge.textContent = `${done}/${sch.length} hoy`;
+    }
+
+    // ==================== VISTA: HÁBITOS ====================
+    function habitCard(h) {
+      const s = habitStats(h);
+      const c = safeColor(h.color);
+      const head = `<div class="flex items-center gap-3 min-w-0">
+        <span class="w-10 h-10 rounded-2xl flex items-center justify-center text-lg shrink-0" style="background:${c}33;border:1px solid ${c}66">${escapeHtml(h.icon)}</span>
+        <div class="min-w-0"><p class="text-sm font-semibold text-white truncate">${escapeHtml(h.name)}</p>
+        <p class="text-[11px] text-emerald-300/60 truncate">${escapeHtml(freqLabel(h))}</p></div></div>
+        <span class="text-xs font-semibold text-amber-300 ml-auto">${h.archived ? '⏸' : '🔥 ' + s.current}</span>`;
+      const body = `<div class="grid grid-cols-3 gap-2">
+          <div class="rounded-2xl bg-bgCardHover/60 p-2.5 text-center"><p class="text-base font-semibold text-amber-300">${s.current}</p><p class="text-[10px] text-emerald-300/60">Racha actual</p></div>
+          <div class="rounded-2xl bg-bgCardHover/60 p-2.5 text-center"><p class="text-base font-semibold text-white">${s.best}</p><p class="text-[10px] text-emerald-300/60">Mejor racha</p></div>
+          <div class="rounded-2xl bg-bgCardHover/60 p-2.5 text-center"><p class="text-base font-semibold text-white">${s.total}</p><p class="text-[10px] text-emerald-300/60">Completados</p></div>
+        </div>
+        <div class="grid grid-cols-2 gap-2">
+          <button onclick="openHabitModal('${h.id}')" class="btn-s text-xs">✏️ Editar</button>
+          <button onclick="toggleArchive('${h.id}')" class="btn-s text-xs">${h.archived ? '▶️ Reactivar' : '⏸ Pausar'}</button>
+          <button onclick="askDeleteHabit('${h.id}')" class="py-2.5 rounded-xl text-xs font-medium bg-rose-500/15 hover:bg-rose-500/25 text-rose-300 transition active:scale-95">🗑 Eliminar</button>
+        </div>`;
+      return acc('habit-' + h.id, head, body);
+    }
+
+    function renderHabits() {
+      const act = active(), paused = state.habits.filter(h => h.archived);
+      let html = act.map(habitCard).join('');
+      if (!act.length) html = `<p class="text-center text-xs text-emerald-300/60 py-6">No tenés hábitos activos.</p>`;
+      if (paused.length) html += `<p class="text-[11px] uppercase tracking-wider text-emerald-300/60 pt-2">Pausados</p>` + paused.map(habitCard).join('');
+      document.getElementById('habitsList').innerHTML = html;
+    }
+
+    // ----- Modal de hábito -----
+    let modalColor = PALETTE[1], modalFreq = 'daily', modalDays = new Set();
+
+    function renderModalControls() {
+      document.getElementById('colorPalette').innerHTML = PALETTE.map(c =>
+        `<button onclick="modalColor='${c}';renderModalControls()" class="w-8 h-8 rounded-full transition ${c === modalColor ? 'ring-2 ring-white scale-110' : ''}" style="background:${c}" aria-label="Color ${c}"></button>`).join('');
+      ['daily', 'weekdays', 'custom'].forEach(f => document.getElementById('freq-' + f).classList.toggle('on', f === modalFreq));
+      document.getElementById('dayChips').innerHTML = WEEK_ORDER.map(d =>
+        `<button onclick="toggleModalDay(${d})" class="chip ${modalDays.has(d) ? 'on' : ''}">${DAY_LETTER[d]}</button>`).join('');
+    }
+
+    function setFreq(f) {
+      modalFreq = f;
+      if (f === 'daily') modalDays = new Set([0, 1, 2, 3, 4, 5, 6]);
+      else if (f === 'weekdays') modalDays = new Set([1, 2, 3, 4, 5]);
+      renderModalControls();
+    }
+
+    function toggleModalDay(d) {
+      if (modalDays.has(d)) modalDays.delete(d); else modalDays.add(d);
+      modalFreq = 'custom';
+      renderModalControls();
+    }
+
+    function openHabitModal(id) {
+      const h = id ? findHabit(id) : null;
+      document.getElementById('habitModalTitle').textContent = h ? 'Editar hábito' : 'Nuevo hábito';
+      document.getElementById('editHabitId').value = h ? h.id : '';
+      document.getElementById('habitNameInput').value = h ? h.name : '';
+      document.getElementById('habitIconInput').value = h ? h.icon : '';
+      modalColor = h ? safeColor(h.color) : PALETTE[1];
+      modalFreq = h ? h.frequencyType : 'daily';
+      modalDays = new Set(h ? h.daysOfWeek : [0, 1, 2, 3, 4, 5, 6]);
+      renderModalControls();
+      const m = document.getElementById('habitModal'); m.classList.remove('hidden'); m.classList.add('flex');
+    }
+
+    function closeHabitModal() {
+      const m = document.getElementById('habitModal'); m.classList.add('hidden'); m.classList.remove('flex');
+    }
+
+    function saveHabit() {
+      const name = document.getElementById('habitNameInput').value.trim();
+      if (!name) { showToast('Poné un nombre al hábito', '⚠️'); return; }
+      if (modalDays.size === 0) { showToast('Elegí al menos un día', '⚠️'); return; }
+      const icon = document.getElementById('habitIconInput').value.trim() || '⭐';
+      const data = {
+        name, icon, color: modalColor, frequencyType: modalFreq,
+        daysOfWeek: [...modalDays].sort((a, b) => a - b)
+      };
+      const id = document.getElementById('editHabitId').value;
+      if (id) {
+        Object.assign(findHabit(id), data); // no toca completions: el historial queda intacto
+        showToast('Hábito actualizado', '✅');
+      } else {
+        state.habits.push({ ...data, id: 'h-' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6), completions: {}, archived: false, createdAt: todayISO() });
+        showToast('Hábito creado', '🌱');
+      }
+      saveState(); closeHabitModal(); renderAll();
+    }
+
+    function toggleArchive(id) {
+      const h = findHabit(id); if (!h) return;
+      h.archived = !h.archived;
+      saveState(); renderAll();
+      showToast(h.archived ? 'Hábito pausado (el historial se conserva)' : 'Hábito reactivado', h.archived ? '⏸' : '▶️');
+    }
+
+    function askDeleteHabit(id) {
+      const h = findHabit(id); if (!h) return;
+      document.getElementById('confirmMessage').textContent = `¿Eliminar "${h.name}" y todo su historial? Si solo querés dejar de verlo, mejor pausalo.`;
+      document.getElementById('confirmActionBtn').onclick = () => {
+        state.habits = state.habits.filter(x => x.id !== id);
+        saveState(); closeConfirmModal(); renderAll(); showToast('Hábito eliminado', '🗑');
+      };
+      const m = document.getElementById('confirmModal'); m.classList.remove('hidden'); m.classList.add('flex');
+    }
+
+    function closeConfirmModal() {
+      const m = document.getElementById('confirmModal'); m.classList.add('hidden'); m.classList.remove('flex');
+    }
+
+    // ==================== VISTA: CALENDARIO ====================
+    function changeMonth(delta) {
+      calMonth.m += delta;
+      if (calMonth.m < 0) { calMonth.m = 11; calMonth.y--; }
+      if (calMonth.m > 11) { calMonth.m = 0; calMonth.y++; }
+      renderCalendar();
+    }
+
+    function selectDay(iso) { selectedDate = iso; renderCalendar(); }
+
+    function renderCalendar() {
+      const today = todayISO();
+      const act = active();
+      if (calFilter !== 'all' && !act.some(h => h.id === calFilter)) calFilter = 'all';
+      const sel = document.getElementById('calFilter');
+      sel.innerHTML = `<option value="all">Todos los hábitos (día perfecto)</option>` +
+        act.map(h => `<option value="${h.id}">${escapeHtml(h.icon)} ${escapeHtml(h.name)}</option>`).join('');
+      sel.value = calFilter;
+
+      const ctx = calCtx();
+      const res = analyze(ctx.sched, ctx.done, ctx.start, today);
+      document.getElementById('calStreaks').innerHTML = `
+        <div class="rounded-2xl bg-bgCardHover/60 p-3 text-center"><p class="text-lg font-semibold text-amber-300">🔥 ${res.current}</p><p class="text-[10px] text-emerald-300/60">Racha actual</p></div>
+        <div class="rounded-2xl bg-bgCardHover/60 p-3 text-center"><p class="text-lg font-semibold text-white">🏆 ${res.best}</p><p class="text-[10px] text-emerald-300/60">Mejor racha</p></div>`;
+
+      document.getElementById('calendarMonthLabel').textContent = `${MONTHS[calMonth.m]} ${calMonth.y}`;
+      const first = new Date(calMonth.y, calMonth.m, 1);
+      const offset = (first.getDay() + 6) % 7;
+      const days = new Date(calMonth.y, calMonth.m + 1, 0).getDate();
+      let cells = '';
+      for (let i = 0; i < offset; i++) cells += '<div class="h-10"></div>';
+
+      for (let n = 1; n <= days; n++) {
+        const iso = `${calMonth.y}-${pad(calMonth.m + 1)}-${pad(n)}`;
+        const col = (offset + n - 1) % 7;
+        const fut = iso > today, s = ctx.sched(iso), d = ctx.done(iso);
+        const [dc, tc] = ctx.count(iso);
+        const c = ctx.color;
+        const inChain = res.chain.has(iso);
+        let conn = '';
+        if (inChain) {
+          const bridge = !(s && d);
+          const style = `background:${c}${bridge ? '55' : '40'};height:${bridge ? 6 : 30}px;top:${bridge ? 17 : 5}px`;
+          if (col > 0 && res.chain.has(addDays(iso, -1))) conn += `<span class="absolute left-0 w-1/2" style="${style}"></span>`;
+          if (col < 6 && res.chain.has(addDays(iso, 1))) conn += `<span class="absolute right-0 w-1/2" style="${style}"></span>`;
+          if (bridge) conn = conn.replace(/w-1\/2/g, 'w-1/2'); // los puentes son líneas finas
+        }
+        let cls = 'text-emerald-300/35', style = '';
+        if (fut) { cls = 'text-emerald-300/40 border border-dashed border-emerald-300/25'; if (!s) cls = 'text-emerald-300/25'; }
+        else if (s && d) { cls = 'text-white font-semibold'; style = `background:${c}`; }
+        else if (s && !d && tc > 1 && dc > 0) { cls = 'text-white font-medium border-2'; style = `background:${c}40;border-color:${c}`; }
+        else if (s && !d) { cls = iso === today ? 'text-white border-2 border-accent' : 'text-rose-200 border-2 border-rose-400/50'; }
+        const isSel = iso === selectedDate ? 'ring-2 ring-white/80 ring-offset-2 ring-offset-[#0f1d15]' : '';
+        const isToday = iso === today && !(s && !d && !fut) ? 'underline decoration-accentLight underline-offset-4' : '';
+        cells += `<div class="relative h-10 flex items-center justify-center">${conn}
+          <button onclick="selectDay('${iso}')" class="relative z-10 w-9 h-9 rounded-full text-xs transition active:scale-90 ${cls} ${isSel} ${isToday}" style="${style}">${n}</button></div>`;
+      }
+      document.getElementById('calendarGrid').innerHTML = cells;
+      renderDayChecklist();
+    }
+
+    function renderDayChecklist() {
+      const iso = selectedDate, today = todayISO();
+      document.getElementById('selectedDateLabel').textContent = dateLabel(iso) + (iso === today ? ' (hoy)' : '');
+      const act = active();
+      const show = act.filter(h => isSched(h, iso) || h.completions[iso]);
+      const hidden = act.filter(h => !show.includes(h));
+      let html = show.length ? show.map(h => habitRow(h, iso)).join('') : '<p class="text-xs text-emerald-300/60 text-center py-3">No hay hábitos programados este día.</p>';
+      if (iso > today) html += '<p class="text-[11px] text-emerald-300/50 text-center">Es un día futuro: todavía no se puede marcar.</p>';
+      if (hidden.length) html += `<p class="text-[11px] text-emerald-300/50">No programados: ${hidden.map(h => escapeHtml(h.name)).join(', ')}.</p>`;
+      document.getElementById('calendarDayTasks').innerHTML = html;
+    }
+
+    // ==================== INICIALIZACIÓN ====================
+    function renderAll() {
+      renderToday(); renderHabits(); renderCalendar();
+    }
+
+    // Si la app queda abierta pasada la medianoche, refresca "hoy"
+    document.addEventListener('visibilitychange', () => {
+      if (!document.hidden && todayISO() !== lastDay) { lastDay = todayISO(); renderAll(); }
+    });
+
+    renderAll();
+    switchTab('today');
+
+    // Service worker (PWA): permite instalar la app y usarla sin conexión
+    if ('serviceWorker' in navigator) {
+      window.addEventListener('load', () => navigator.serviceWorker.register('sw.js').catch(e => console.warn('SW no registrado:', e)));
+    }
+  </script>
+</body>
+</html>
